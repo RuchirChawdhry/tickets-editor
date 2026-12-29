@@ -17,7 +17,7 @@ Edit common fields in a form. Use the JSON editor to change any field, including
 
 ## Run the application
 
-Install [Node.js](https://nodejs.org/) 24 or later and npm.
+Install the latest [Node.js](https://nodejs.org/) 24 LTS patch (at least 24.15.0) and npm.
 
 ```sh
 git clone https://github.com/RuchirChawdhry/tickets-editor.git
