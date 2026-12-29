@@ -35,11 +35,16 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Install WinApp CLI for native HWND capture
-        uses: microsoft/setup-WinAppCli@v0.3
-
-      - name: Verify Windows capture tool
-        run: winapp --version
+      - name: Install ScreenOx 0.5.0 using preinstalled .NET 10
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'screenox-tools'
+          dotnet tool install ScreenOx --version 0.5.0 --tool-path $tools --source https://api.nuget.org/v3/index.json
+          if ($LASTEXITCODE -ne 0) { throw 'ScreenOx installation failed' }
+          & (Join-Path $tools 'screenox.exe') --help
+          if ($LASTEXITCODE -ne 0) { throw 'ScreenOx is not runnable' }
+          $tools >> $env:GITHUB_PATH
 
       - name: Build Electron app
         run: npm run build
