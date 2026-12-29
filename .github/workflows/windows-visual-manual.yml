@@ -4,6 +4,19 @@ name: Windows visual review (manual)
 # Ordinary main pushes and pull requests never trigger this workflow.
 on:
   workflow_dispatch:
+    inputs:
+      pull-request:
+        description: Open a PR with the captured screenshots
+        type: boolean
+        default: true
+      dir-name:
+        description: Screenshot directory name
+        type: string
+        default: screenshots/
+      dir-location:
+        description: Screenshot parent directory relative to repository root
+        type: string
+        default: ./
   push:
     tags:
       - 'windows-visual-*'
@@ -22,12 +35,17 @@ jobs:
     name: Electron screenshots (Windows)
     runs-on: windows-latest
     timeout-minutes: 25
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
           cache: npm
@@ -35,30 +53,17 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Install ScreenOx 0.5.0 using preinstalled .NET 10
-        shell: pwsh
-        working-directory: ${{ runner.temp }}
-        run: |
-          $tools = Join-Path $env:RUNNER_TEMP 'screenox-tools'
-          dotnet tool install ScreenOx --version 0.5.0 --tool-path $tools --source https://api.nuget.org/v3/index.json
-          if ($LASTEXITCODE -ne 0) { throw 'ScreenOx installation failed' }
-          & (Join-Path $tools 'screenox.exe') --help
-          if ($LASTEXITCODE -ne 0) { throw 'ScreenOx is not runnable' }
-          $tools >> $env:GITHUB_PATH
-
       - name: Build Electron app
         run: npm run build
 
-      - name: Capture and check Windows GUI
-        run: npm run test:visual:windows
+      - name: Capture, upload and optionally publish Windows screenshots
+        uses: RuchirChawdhry/ci-workflows/actions/screenshots@d89d642e6b765ee6c62e859f89468add305fc805
+        with:
+          capture-command: npm run test:visual:windows
+          pull-request: ${{ github.event_name != 'workflow_dispatch' || inputs.pull-request }}
+          dir-name: ${{ inputs.dir-name || 'screenshots/' }}
+          dir-location: ${{ inputs.dir-location || './' }}
+          pr-token: ${{ secrets.SCREENSHOTS_PR_TOKEN || github.token }}
+          artifact-name: tickets-editor-windows-visual-${{ github.run_number }}
         env:
           CI: 'true'
-
-      - name: Upload Windows screenshots and diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tickets-editor-windows-visual-${{ github.run_number }}
-          path: artifacts/windows-visual/
-          if-no-files-found: warn
-          retention-days: 14

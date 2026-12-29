@@ -20,8 +20,13 @@ for that branch. Use a new ref name for a separate deliberate run.
 
 1. Open the repository's **Actions** tab.
 2. Select **Windows visual review (manual)**.
-3. Select **Run workflow**, choose the **main** branch, and confirm.
-4. Open the completed run and download the **tickets-editor-windows-visual** artifact.
+3. Select **Run workflow**, choose the **main** branch, and configure the optional inputs:
+   - `pull-request` (default: true)
+   - `dir-name` (default: `screenshots/`)
+   - `dir-location` (default: `./`, relative to repository root)
+4. Open the completed run and download the **tickets-editor-windows-visual** artifact. On a successful capture of the current default-branch commit, changed PNGs are proposed in a screenshot-only PR. Logs stay in the artifact. If an automation branch contains unmerged changes, it captures artifacts without creating a PR against unrelated source.
+
+The central action needs permission to create PRs: enable **Allow GitHub Actions to create and approve pull requests** in the repository's Actions settings or provide a scoped `SCREENSHOTS_PR_TOKEN` secret. It does not merge the PR.
 
 The workflow builds the actual Electron app on a GitHub-hosted **windows-latest**
 runner. Playwright opens it and tests the default title bar, project registration,
@@ -42,7 +47,7 @@ Every captured state includes:
   Capture image (the app's HWND, including native caption controls).
 - **`report.txt`**: geometry assertions and diagnostic output.
 
-The Windows workflow installs ScreenOx 0.5.0 from NuGet using the runner's
+The shared [`ci-workflows/actions/screenshots`](https://github.com/RuchirChawdhry/ci-workflows/tree/main/actions/screenshots) composite installs ScreenOx 0.5.0 from NuGet using the runner's
 preinstalled .NET 10 SDK and Windows Desktop Runtime. Capture uses
 `screenox capture window 0x<HWND> --out <fresh-directory> --format png`.
 It verifies the manifest's WGC mode and exact HWND, validates the PNG, and
@@ -73,7 +78,7 @@ Install the .NET 10 SDK and Windows Desktop Runtime first, then:
     npm run build
     npm run test:visual:windows
 
-Output files are saved in **artifacts/windows-visual/**.
+Local output files are saved in **artifacts/windows-visual/** unless `SCREENSHOT_DIR` is set. CI supplies a fresh absolute `SCREENSHOT_DIR` and copies validated PNGs into the configured repository path.
 
 The existing Ubuntu Slim source-check workflow remains separate and
 does not run Windows GUI tests. A successful Windows test proves behavior on

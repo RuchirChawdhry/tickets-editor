@@ -10,7 +10,9 @@ import electronPath from 'electron';
 
 const sourceDirectory = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(sourceDirectory, '../..');
-const output = path.join(root, 'artifacts', 'windows-visual');
+const output = process.env.SCREENSHOT_DIR
+  ? path.resolve(process.env.SCREENSHOT_DIR)
+  : path.join(root, 'artifacts', 'windows-visual');
 const fixtures = path.join(root, 'tests', 'fixtures');
 const pinStorageKey = 'tickets-editor.titlebar.pins.v1';
 const densePins = [
