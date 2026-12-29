@@ -40,12 +40,7 @@ It checks both imports, then captures populated navigator, Ticket Fields and JSO
 editor views. These are the real source-format import paths, not mocked tickets
 rendered directly into the DOM.
 
-Every captured state includes:
-
-- **`*-renderer.png`**: Playwright screenshot of the Chromium renderer.
-- **`*-window.png`**: ScreenOx's window-targeted Windows Graphics
-  Capture image (the app's HWND, including native caption controls).
-- **`report.txt`**: geometry assertions and diagnostic output.
+Each successful state produces exactly one **`*-window.png`**, captured with ScreenOx Windows Graphics Capture (including the native caption controls). Playwright drives interactions and geometry assertions but does not export a redundant renderer screenshot. **`report.txt`** is artifact-only diagnostic evidence.
 
 The shared [`ci-workflows/actions/screenshots`](https://github.com/RuchirChawdhry/ci-workflows/tree/main/actions/screenshots) composite installs ScreenOx 0.5.0 from NuGet using the runner's
 preinstalled .NET 10 SDK and Windows Desktop Runtime. Capture uses
