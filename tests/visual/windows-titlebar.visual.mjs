@@ -53,10 +53,9 @@ async function launch(appData) {
 }
 
 async function screenshot(application, page, name) {
-  await page.screenshot({
-    path: path.join(output, name + '-renderer.png'), animations: 'disabled',
-  });
-  // Native caption buttons are not included in a Playwright page screenshot.
+  // Wait for the renderer to paint before taking the single native screenshot.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  // Capture the complete HWND, including native caption buttons, with ScreenOx.
   const handle = await application.evaluate(({ BrowserWindow }) => {
     const buffer = BrowserWindow.getAllWindows()[0].getNativeWindowHandle();
     const hwnd = buffer.length === 8
@@ -83,7 +82,7 @@ async function screenshot(application, page, name) {
     assert.ok(image.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
       'ScreenOx output is not a PNG');
     fs.writeFileSync(pngPath, image);
-    log(name + ': Playwright renderer + ScreenOx HWND screenshot (' +
+    log(name + ': ScreenOx HWND screenshot (' +
       String(result).trim() + ')');
   } finally {
     fs.rmSync(captureDir, { recursive: true, force: true });
