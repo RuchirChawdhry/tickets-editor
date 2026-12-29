@@ -38,16 +38,18 @@ rendered directly into the DOM.
 Every captured state includes:
 
 - **`*-renderer.png`**: Playwright screenshot of the Chromium renderer.
-- **`*-window.png`**: Microsoft WinApp CLI's window-targeted Windows Graphics
+- **`*-window.png`**: ScreenOx's window-targeted Windows Graphics
   Capture image (the app's HWND, including native caption controls).
 - **`report.txt`**: geometry assertions and diagnostic output.
 
-The Windows workflow installs WinApp CLI via `microsoft/setup-WinAppCli`.
-Capture uses `winapp ui screenshot -w <HWND> --output <PNG>`, **not**
-`--capture-screen`. Unlike the previous PowerShell `CopyFromScreen` method,
-WGC captures the actual DWM-composited window surface. The desktop and other
-windows behind the app are excluded. If window-only capture fails, the test
-fails rather than silently falling back to a desktop screenshot.
+The Windows workflow installs ScreenOx 0.5.0 from NuGet using the runner's
+preinstalled .NET 10 SDK and Windows Desktop Runtime. Capture uses
+`screenox capture window 0x<HWND> --out <fresh-directory> --format png`.
+It verifies the manifest's WGC mode and exact HWND, validates the PNG, and
+copies it to the named artifact. WGC reads the window's composited surface,
+including native caption controls, without sampling the visible desktop.
+If the capture fails, the test fails instead of substituting desktop pixels.
+Temporary ScreenOx capture directories are removed after each state.
 
 If a test fails, the artifact also includes **failure-renderer.png** when
 possible. Artifacts upload even if the test fails.
@@ -64,8 +66,10 @@ profile. It does not change the user's real projects.
 
 Use PowerShell in the repository root:
 
-    npm install
-    winget install Microsoft.winappcli --source winget
+Install the .NET 10 SDK and Windows Desktop Runtime first, then:
+
+    npm ci
+    dotnet tool install --global ScreenOx --version 0.5.0
     npm run build
     npm run test:visual:windows
 

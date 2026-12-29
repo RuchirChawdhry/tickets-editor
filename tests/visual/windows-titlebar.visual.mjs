@@ -57,20 +57,35 @@ async function screenshot(application, page, name) {
   // Native caption buttons are not included in a Playwright page screenshot.
   const handle = await application.evaluate(({ BrowserWindow }) => {
     const buffer = BrowserWindow.getAllWindows()[0].getNativeWindowHandle();
-    return (buffer.length === 8
+    const hwnd = buffer.length === 8
       ? buffer.readBigUInt64LE(0)
-      : BigInt(buffer.readUInt32LE(0))).toString();
+      : BigInt(buffer.readUInt32LE(0));
+    return '0x' + hwnd.toString(16);
   });
   const pngPath = path.join(output, name + '-window.png');
-  // WGC captures the HWND's own DWM surface, not the background desktop.
-  // Do not use --capture-screen: it includes desktop overlays and occlusions.
-  const result = execFileSync('winapp', [
-    'ui', 'screenshot', '-w', handle,
-    '--output', pngPath,
-  ], { cwd: root, timeout: 30000, encoding: 'utf8' });
-  assert.ok(fs.statSync(pngPath).size > 1000, 'WinApp CLI PNG is missing or empty');
-  log(name + ': Playwright renderer + WinApp CLI HWND screenshot (' +
-    String(result).trim() + ')');
+  // ScreenOx 0.5 writes a capture directory, not an exact PNG path.
+  // Use a fresh directory and a hex HWND (never ambiguous with a PID).
+  const captureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tickets-screenox-'));
+  try {
+    const result = execFileSync('screenox', [
+      'capture', 'window', handle, '--out', captureDir, '--format', 'png',
+    ], { cwd: root, timeout: 30000, encoding: 'utf8', windowsHide: true });
+    const manifest = JSON.parse(fs.readFileSync(path.join(captureDir, 'manifest.json'), 'utf8'));
+    assert.equal(manifest.Mode, 'wgc', 'ScreenOx must use passive WGC');
+    assert.equal(manifest.TargetHandle.toLowerCase(), handle.toLowerCase(), 'Wrong capture HWND');
+    const images = manifest.Images.filter(image => image.Kind === 'window');
+    assert.equal(images.length, 1, 'Expected one ScreenOx window image');
+    assert.equal(images[0].File, 'window.png', 'Unexpected ScreenOx output name');
+    const image = fs.readFileSync(path.join(captureDir, images[0].File));
+    assert.ok(image.length > 1000, 'ScreenOx PNG is missing or empty');
+    assert.ok(image.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+      'ScreenOx output is not a PNG');
+    fs.writeFileSync(pngPath, image);
+    log(name + ': Playwright renderer + ScreenOx HWND screenshot (' +
+      String(result).trim() + ')');
+  } finally {
+    fs.rmSync(captureDir, { recursive: true, force: true });
+  }
 }
 
 async function checkGeometry(page, theme = 'dark') {
@@ -282,7 +297,7 @@ test('manual Windows Electron visual review', { timeout: 240000 }, async () => {
     await page.locator('#app-theme').selectOption('dark');
     await page.getByRole('button', { name: 'Close settings' }).click();
     await checkGeometry(page);
-    log('PASS: WinApp CLI HWND captures, icon-only title bar, readable typography, JSONL + nested JSON fixtures');
+    log('PASS: ScreenOx WGC HWND captures, icon-only title bar, readable typography, JSONL + nested JSON fixtures');
   } catch (error) {
     log('FAIL: ' + String(error?.stack || error));
     if (session) {
